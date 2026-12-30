@@ -1,0 +1,57 @@
+name: Cloud Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - name: Collect system info
+        shell: bash
+        run: |
+          {
+            echo "=== OS ==="
+            uname -a || true
+            echo ""
+            echo "=== System version ==="
+            if [ "$RUNNER_OS" = "Linux" ]; then
+              cat /etc/os-release || true
+            elif [ "$RUNNER_OS" = "macOS" ]; then
+              sw_vers || true
+            elif [ "$RUNNER_OS" = "Windows" ]; then
+              powershell -Command "Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List" || true
+            fi
+            echo ""
+            echo "=== CPU ==="
+            if [ "$RUNNER_OS" = "Linux" ]; then
+              nproc || true
+              lscpu || true
+            elif [ "$RUNNER_OS" = "macOS" ]; then
+              sysctl -n machdep.cpu.brand_string || true
+              sysctl -n hw.ncpu || true
+            elif [ "$RUNNER_OS" = "Windows" ]; then
+              powershell -Command "Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors | Format-List" || true
+            fi
+            echo ""
+            echo "=== Memory ==="
+            if [ "$RUNNER_OS" = "Linux" ]; then
+              free -h || true
+            elif [ "$RUNNER_OS" = "macOS" ]; then
+              sysctl -n hw.memsize || true
+              vm_stat || true
+            elif [ "$RUNNER_OS" = "Windows" ]; then
+              powershell -Command "Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory | Format-List" || true
+            fi
+          } > build-info.txt
+          cat build-info.txt
+      - name: Upload build info
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-info-${{ matrix.os }}
+          path: build-info.txt
